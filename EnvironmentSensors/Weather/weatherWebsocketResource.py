@@ -142,6 +142,37 @@ async def add_basement_data_to_database(new_basement_data: BasementData, health:
         )
 
 
+async def add_power_status_data_to_database(new_power_status_data, health):
+    """ the coroutine makes the actual fastapi call to add the new sensor power status data to the db"""
+    method_name = add_power_status_data_to_database.__name__
+
+    try:
+        db_url = os.getenv('NEO4J_DATA_API_URL')
+
+        # async with AsyncClient() as client:
+        #     response = await client.post(db_url+'/add-new-basement-data', json=new_power_status_data.model_dump())
+        #     response.raise_for_status()
+        #     logger.info(f'request to add new basement data completed successfully!')
+
+        logger.info(f'received request to add power status data to the db, data looks like {new_power_status_data}')
+        
+    except HTTPStatusError as http_error:
+        logger.error(f'Http error status returned for {method_name}, looks like {http_error}')
+        health.report_error(
+            color=HealthColor.YELLOW,
+            error_type="WebSocketContextManagerError",
+            message=f"HTTP Exception encountered from data server: looks like {http_error}"
+        )
+
+    except Exception as ex:
+        logger.error(f'Exception encountered in {method_name}, looks like {ex}')
+        health.report_error(
+            color=HealthColor.YELLOW,
+            error_type="WebSocketContextManagerError",
+            message=f"Exception encountered while adding power status data to database: looks like {ex}"
+        )
+
+
 async def process_weather_data(current_data, health: HealthContext):
     """
     Takes the current real time weather data and extracts the relevant data and stores it in the database.
