@@ -155,7 +155,7 @@ async def add_power_status_data_to_database(new_power_status_data, health):
         #     logger.info(f'request to add new basement data completed successfully!')
 
         logger.info(f'received request to add power status data to the db, data looks like {new_power_status_data}')
-        
+
     except HTTPStatusError as http_error:
         logger.error(f'Http error status returned for {method_name}, looks like {http_error}')
         health.report_error(
@@ -433,6 +433,11 @@ async def process_power_status_data(current_data, health):
                     'sensor': 'ambientweather',
                     'powerstatus': (outside_temp_sensor_status * rain_sensor_status),
                     'powertype': 'battery',
+                    'powerdate': parsed_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+                    'poweryear': parsed_datetime.strftime("%Y"),
+                    'powermonth': parsed_datetime.strftime("%Y-%m"),
+                    'powerday': parsed_datetime.strftime("%Y-%m-%d"),
+                    'powerhour': parsed_datetime.strftime("%Y-%m-%d:%H")
                  }
                 power_status_data = PowerStatusData(**data)
                 logger.debug(f'PowerStatusData object for sensor ambientweather for hour {_last_power_status_processed_hour[1]:02d}:00= {power_status_data})')
@@ -444,6 +449,11 @@ async def process_power_status_data(current_data, health):
                     'sensor': 'interior-sensor',
                     'powerstatus': interior_temp_sensor_status,
                     'powertype': 'battery',
+                    'powerdate': parsed_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+                    'poweryear': parsed_datetime.strftime("%Y"),
+                    'powermonth': parsed_datetime.strftime("%Y-%m"),
+                    'powerday': parsed_datetime.strftime("%Y-%m-%d"),
+                    'powerhour': parsed_datetime.strftime("%Y-%m-%d:%H")
                  }
                 power_status_data = PowerStatusData(**data)
                 logger.debug(f'PowerStatusData object for sensor interior-sensor for hour {_last_power_status_processed_hour[1]:02d}:00= {power_status_data})')
@@ -455,6 +465,11 @@ async def process_power_status_data(current_data, health):
                     'sensor': 'basement-sensor',
                     'powerstatus': basement_temp_sensor_status,
                     'powertype': 'battery',
+                    'powerdate': parsed_datetime.strftime("%Y-%m-%d %H:%M:%S"),
+                    'poweryear': parsed_datetime.strftime("%Y"),
+                    'powermonth': parsed_datetime.strftime("%Y-%m"),
+                    'powerday': parsed_datetime.strftime("%Y-%m-%d"),
+                    'powerhour': parsed_datetime.strftime("%Y-%m-%d:%H")
                  }
                 power_status_data = PowerStatusData(**data)
                 logger.debug(f'PowerStatusData object for sensor basement-sensor for hour {_last_power_status_processed_hour[1]:02d}:00= {power_status_data})')

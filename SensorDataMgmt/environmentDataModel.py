@@ -43,6 +43,11 @@ class BasementData(BaseModel):
 class PowerStatusData(BaseModel):
     location: str
     sensor: str
+    powerdate: str
+    poweryear: str
+    powermonth: str
+    powerday: str
+    powerhour: str
     powerstatus: int
     powertype: str
 
