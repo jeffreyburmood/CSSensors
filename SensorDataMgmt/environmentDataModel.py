@@ -40,6 +40,9 @@ class BasementData(BaseModel):
     tempf: float
     humidity: float
 
-class BatteryData(BaseModel):
+class PowerStatusData(BaseModel):
     location: str
     sensor: str
+    powerstatus: int
+    powertype: str
+

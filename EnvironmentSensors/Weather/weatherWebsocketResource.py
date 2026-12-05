@@ -11,7 +11,7 @@ from aioambient import Websocket
 from dotenv import load_dotenv
 from httpx import AsyncClient, HTTPStatusError
 
-from SensorDataMgmt.environmentDataModel import WeatherData, InteriorData, BasementData
+from SensorDataMgmt.environmentDataModel import WeatherData, InteriorData, BasementData, PowerStatusData
 from SensorDataMgmt.adminDataModel import HealthContext, HealthColor
 from utilities.logger import logger
 
@@ -20,13 +20,14 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 # scheduler for data check
 scheduler = AsyncIOScheduler(logger=logger)
 
-# persistent state for accumulating temperature data
+# persistent state for accumulating temperature and power status data
 _weather_accumulator = defaultdict(list)
 _interior_accumulator = defaultdict(list)
 _basement_accumulator = defaultdict(list)
 _last_processed_hour = None
 _last_interior_processed_hour = None
 _last_basement_processed_hour = None
+_last_power_status_processed_hour = None
 # persistent state for scheduler data check
 _data_received = False
 
@@ -365,6 +366,83 @@ async def process_basement_data(current_data, health: HealthContext):
             message=f"Exception encountered while processing basement data: looks like {ex}"
         )
 
+async def process_power_status_data(current_data, health):
+    """
+    Takes the current real time weather station data and extracts the relevant battery power status data and stores it
+    in the database.
+    Accumulates battery power status data and reports once per hour.
+    :param health: class for health reporting data
+    :param current_data: Dictionary of retrieved weather station data
+    """
+    method_name = process_power_status_data.__name__
+
+    global _last_power_status_processed_hour
+
+    try:
+        mac_addr = os.getenv('CABIN_MAC')
+
+        if current_data['macAddress'] == mac_addr:
+            local_datetime = convert_utc_to_timezone(current_data['date'], current_data['tz'])
+            logger.debug(f'local date time = {local_datetime}')
+
+            parsed_datetime = datetime.strptime(local_datetime, '%Y-%m-%d %H:%M:%S')
+            hour_key = (parsed_datetime.date(), parsed_datetime.hour)
+
+            # capture the latest battery status readings
+            outside_temp_sensor_status = int(current_data['battout'])
+            rain_sensor_status = int(current_data['battrain'])
+            interior_temp_sensor_status = int(current_data['battin'])
+            basement_temp_sensor_status = int(current_data['batt1'])
+
+            # when the hour changes, process the completed hour's accumulated data
+            if _last_power_status_processed_hour is not None and _last_power_status_processed_hour != hour_key:
+
+                data = {
+                    'location': 'cabin',
+                    'sensor': 'ambientweather',
+                    'powerstatus': (outside_temp_sensor_status * rain_sensor_status),
+                    'powertype': 'battery',
+                 }
+                power_status_data = PowerStatusData(**data)
+                logger.debug(f'PowerStatusData object for sensor ambientweather for hour {_last_power_status_processed_hour[1]:02d}:00= {power_status_data})')
+
+                await add_power_status_data_to_database(power_status_data, health)
+
+                data = {
+                    'location': 'cabin',
+                    'sensor': 'interior-sensor',
+                    'powerstatus': interior_temp_sensor_status,
+                    'powertype': 'battery',
+                 }
+                power_status_data = PowerStatusData(**data)
+                logger.debug(f'PowerStatusData object for sensor interior-sensor for hour {_last_power_status_processed_hour[1]:02d}:00= {power_status_data})')
+
+                await add_power_status_data_to_database(power_status_data, health)
+
+                data = {
+                    'location': 'cabin',
+                    'sensor': 'basement-sensor',
+                    'powerstatus': basement_temp_sensor_status,
+                    'powertype': 'battery',
+                 }
+                power_status_data = PowerStatusData(**data)
+                logger.debug(f'PowerStatusData object for sensor basement-sensor for hour {_last_power_status_processed_hour[1]:02d}:00= {power_status_data})')
+
+                await add_power_status_data_to_database(power_status_data, health)
+
+            _last_power_status_processed_hour = hour_key
+
+        else:
+            pass
+
+    except Exception as ex:
+        logger.error(f'Exception encountered in {method_name}, looks like {ex}')
+        health.report_error(
+            color=HealthColor.YELLOW,
+            error_type="WebSocketContextManagerError",
+            message=f"Exception encountered while processing power status data: looks like {ex}"
+        )
+
 
 # Define a method that should be fired when the websocket client
 # connects:
@@ -478,6 +556,7 @@ async def data_coroutine(data, health: HealthContext):
             await process_weather_data(data, health)
             await process_interior_data(data, health)
             await process_basement_data(data, health)
+            await process_power_status_data(data, health)
 
         else:
             health.report_error(
