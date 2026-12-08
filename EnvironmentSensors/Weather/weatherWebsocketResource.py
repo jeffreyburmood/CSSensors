@@ -149,12 +149,12 @@ async def add_power_status_data_to_database(new_power_status_data, health):
     try:
         db_url = os.getenv('NEO4J_DATA_API_URL')
 
-        # async with AsyncClient() as client:
-        #     response = await client.post(db_url+'/add-new-basement-data', json=new_power_status_data.model_dump())
-        #     response.raise_for_status()
-        #     logger.info(f'request to add new basement data completed successfully!')
+        logger.debug(f'received request to add power status data to the db in {method_name}, data looks like {new_power_status_data}')
 
-        logger.info(f'received request to add power status data to the db, data looks like {new_power_status_data}')
+        async with AsyncClient() as client:
+            response = await client.post(db_url+'/add-new-power-status-data', json=new_power_status_data.model_dump())
+            response.raise_for_status()
+            logger.info(f'request to add new power status data completed successfully!')
 
     except HTTPStatusError as http_error:
         logger.error(f'Http error status returned for {method_name}, looks like {http_error}')
@@ -429,7 +429,7 @@ async def process_power_status_data(current_data, health):
             if _last_power_status_processed_hour is not None and _last_power_status_processed_hour != hour_key:
 
                 data = {
-                    'location': 'cabin',
+                    'location': 'cabin-outside',
                     'sensor': 'ambientweather',
                     'powerstatus': (outside_temp_sensor_status * rain_sensor_status),
                     'powertype': 'battery',
