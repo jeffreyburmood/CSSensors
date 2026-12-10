@@ -602,7 +602,7 @@ async def data_coroutine(data, health: HealthContext):
             await process_weather_data(data, health)
             await process_interior_data(data, health)
             await process_basement_data(data, health)
-            await process_power_status_data(data, health)
+            # need to redo how we handle power status since we don't need it in the DB await process_power_status_data(data, health)
 
         else:
             health.report_error(
